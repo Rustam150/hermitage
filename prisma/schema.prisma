@@ -1,0 +1,185 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  CUSTOMER
+}
+
+enum StockStatus {
+  IN_STOCK
+  ON_ORDER
+}
+
+enum Country {
+  ITALY
+  TURKEY
+  CHINA
+  OTHER
+}
+
+enum MainCategory {
+  FURNITURE
+  TABLEWARE
+  HOME_SCENTS
+  TEXTILES
+}
+
+enum OrderStatus {
+  NEW
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  passwordHash String
+  name         String?
+  phone        String?
+  address      String?
+  city         String?
+  role         UserRole   @default(CUSTOMER)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  orders       Order[]
+  favorites    Favorite[]
+}
+
+model Brand {
+  id        String    @id @default(cuid())
+  name      String
+  slug      String    @unique
+  createdAt DateTime  @default(now())
+  products  Product[]
+}
+
+model Factory {
+  id        String    @id @default(cuid())
+  name      String
+  slug      String    @unique
+  country   Country?
+  createdAt DateTime  @default(now())
+  products  Product[]
+}
+
+model Category {
+  id          String       @id @default(cuid())
+  name        String
+  slug        String       @unique
+  description String?
+  mainType    MainCategory
+  parentId    String?
+  parent      Category?    @relation("CategoryTree", fields: [parentId], references: [id])
+  children    Category[]   @relation("CategoryTree")
+  sortOrder   Int          @default(0)
+  metaTitle   String?
+  metaDesc    String?
+  products    Product[]
+}
+
+model Product {
+  id              String         @id @default(cuid())
+  name            String
+  slug            String         @unique
+  description     String
+  price           Float
+  comparePrice    Float?
+  color           String?
+  material        String?
+  country         Country?
+  stockStatus     StockStatus    @default(IN_STOCK)
+  isNew           Boolean        @default(false)
+  isSale          Boolean        @default(false)
+  salePercent     Int?
+  brandId         String?
+  brand           Brand?         @relation(fields: [brandId], references: [id])
+  factoryId       String?
+  factory         Factory?       @relation(fields: [factoryId], references: [id])
+  categoryId      String
+  category        Category       @relation(fields: [categoryId], references: [id])
+  roomSlug        String?
+  productTypeSlug String?
+  metaTitle       String?
+  metaDesc        String?
+  images          ProductImage[]
+  specs           ProductSpec[]
+  favorites       Favorite[]
+  orderItems      OrderItem[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([categoryId])
+  @@index([brandId])
+  @@index([roomSlug])
+  @@index([productTypeSlug])
+  @@index([price])
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  url       String
+  alt       String?
+  sortOrder Int     @default(0)
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model ProductSpec {
+  id        String  @id @default(cuid())
+  key       String
+  value     String
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model Order {
+  id            String      @id @default(cuid())
+  orderNumber   String      @unique
+  userId        String?
+  user          User?       @relation(fields: [userId], references: [id])
+  customerName  String
+  customerEmail String
+  customerPhone String
+  address       String
+  city          String
+  region        String?
+  comment       String?
+  deliveryType  String
+  deliveryCost  Float       @default(0)
+  paymentMethod String
+  status        OrderStatus @default(NEW)
+  total         Float
+  items         OrderItem[]
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  quantity  Int
+  price     Float
+}
+
+model Favorite {
+  userId    String
+  productId String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([userId, productId])
+}
